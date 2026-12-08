@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d4ed8">
+<title>Inventario</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root {
+    --azul: #1d4ed8; --azul-claro: #dbe7ff; --verde: #15803d; --rojo: #b91c1c;
+    --gris: #5b6472; --borde: #c9d1dc; --fondo: #f3f5f8; --blanco: #fff; --texto: #111827;
+    --escala: 1;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { font-size: calc(19px * var(--escala)); }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--fondo); color: var(--texto); }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 14px; }
+  input { font: inherit; color: inherit; }
+  .oculto { display: none !important; }
+  .pantalla { min-height: 100vh; display: flex; flex-direction: column; }
+
+  /* ---- Encabezado ---- */
+  header { position: sticky; top: 0; z-index: 5; background: var(--azul); color: #fff;
+           padding: calc(10px + env(safe-area-inset-top)) 14px 12px; }
+  .fila-tit { display: flex; align-items: center; gap: 10px; }
+  .fila-tit h1 { font-size: 1.35rem; margin: 0; flex: 1; }
+  .btn-ico { background: rgba(255,255,255,.18); color: #fff; width: 48px; height: 48px;
+             font-size: 1.3rem; display: grid; place-items: center; }
+  .punto { width: 12px; height: 12px; border-radius: 50%; background: #4ade80; }
+  .punto.off { background: #fbbf24; }
+  .buscador { position: relative; margin-top: 10px; }
+  .buscador input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+  .buscador input { color: var(--texto); background: #fff; -webkit-appearance: none; appearance: none;
+                    width: 100%; height: 58px; border-radius: 14px; border: 0; padding: 0 56px 0 16px;
+                    font-size: 1.1rem; outline: none; }
+  .buscador button { position: absolute; right: 6px; top: 6px; width: 46px; height: 46px;
+                     background: #e5e7eb; color: #333; font-size: 1.2rem; }
+  .aviso { background: #fef3c7; color: #78350f; padding: 10px 14px; font-size: .9rem; }
+  .aviso.error { background: #fee2e2; color: #7f1d1d; }
+  .contador { color: var(--gris); font-size: .9rem; padding: 10px 16px 2px; }
+
+  /* ---- Lista ---- */
+  #lista { list-style: none; margin: 0; padding: 6px 10px 130px; }
+  .item { background: var(--blanco); border: 1px solid var(--borde); border-radius: 16px;
+          margin: 8px 0; padding: 14px 16px; display: flex; align-items: center; gap: 12px;
+          min-height: 74px; }
+  .item:active { background: var(--azul-claro); }
+  .item .info { flex: 1; min-width: 0; }
+  .item .nom { font-size: 1.1rem; font-weight: 600; overflow-wrap: anywhere; }
+  .item .id { color: var(--gris); font-size: .85rem; margin-top: 2px; }
+  .item .cant { text-align: right; font-size: 1.5rem; font-weight: 700; white-space: nowrap; }
+  .item .cant small { display: block; font-size: .75rem; font-weight: 400; color: var(--gris); }
+  .item .cant.cero { color: var(--rojo); }
+  .vacio { text-align: center; color: var(--gris); padding: 40px 20px; }
+  .vacio button { margin-top: 16px; }
+
+  /* ---- Botón inferior ---- */
+  .barra-abajo { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+                 background: linear-gradient(transparent, var(--fondo) 30%); z-index: 6; }
+  .btn-grande { width: 100%; min-height: 66px; font-size: 1.25rem; font-weight: 700; color: #fff;
+                background: var(--azul); box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+  .btn-grande.verde { background: var(--verde); }
+  .btn-grande:disabled { background: #9ca3af; box-shadow: none; }
+  .btn-sec { width: 100%; min-height: 56px; background: var(--blanco); color: var(--azul);
+             border: 2px solid var(--azul); font-weight: 600; margin-top: 12px; }
+
+  /* ---- Formularios / ficha ---- */
+  .top-volver { display: flex; align-items: center; gap: 10px; background: var(--blanco);
+                border-bottom: 1px solid var(--borde); position: sticky; top: 0; z-index: 5;
+                padding: calc(8px + env(safe-area-inset-top)) 10px 8px; }
+  .top-volver button { background: var(--azul-claro); color: var(--azul); height: 52px; padding: 0 18px;
+                       font-weight: 700; }
+  .top-volver h2 { margin: 0; font-size: 1.15rem; }
+  .cuerpo { padding: 16px 16px 150px; }
+  label { display: block; font-weight: 600; margin: 18px 0 6px; }
+  label small { font-weight: 400; color: var(--gris); }
+  .campo { width: 100%; height: 60px; border: 2px solid var(--borde); border-radius: 14px;
+           padding: 0 14px; font-size: 1.15rem; background: var(--blanco); outline: none; }
+  .campo:focus { border-color: var(--azul); }
+  .ficha-nom { font-size: 1.5rem; font-weight: 700; margin: 4px 0 0; overflow-wrap: anywhere; }
+  .ficha-id { color: var(--gris); margin-top: 4px; }
+  .contador-cant { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 22px 0 8px; }
+  .contador-cant button { width: 84px; height: 84px; font-size: 2.4rem; font-weight: 700; color: #fff; }
+  .menos { background: var(--rojo); } .mas { background: var(--verde); }
+  .num-grande { min-width: 120px; text-align: center; font-size: 2.6rem; font-weight: 800; }
+  .num-grande small { display: block; font-size: .85rem; font-weight: 400; color: var(--gris); }
+  .pasos { display: flex; gap: 10px; justify-content: center; }
+  .pasos button { flex: 1; max-width: 140px; height: 52px; background: var(--blanco);
+                  border: 2px solid var(--borde); font-weight: 700; }
+  .resumen-cambio { text-align: center; font-size: 1.05rem; margin: 14px 0 0; min-height: 1.5em; font-weight: 600; }
+  .resumen-cambio.sube { color: var(--verde); } .resumen-cambio.baja { color: var(--rojo); }
+  .dato { display: flex; justify-content: space-between; background: var(--blanco); border: 1px solid var(--borde);
+          border-radius: 14px; padding: 14px 16px; margin-top: 18px; font-size: 1.05rem; }
+  .dato b { font-weight: 700; }
+  .parecidos { background: #fff7ed; border: 1px solid #fdba74; border-radius: 14px; padding: 10px 12px; margin-top: 8px; }
+  .parecidos p { margin: 0 0 6px; font-size: .9rem; color: #7c2d12; }
+  .parecidos button { display: block; width: 100%; text-align: left; background: var(--blanco); border: 1px solid #fdba74;
+                      padding: 12px; margin-top: 6px; }
+  .hist { list-style: none; padding: 0; margin: 10px 0 0; }
+  .hist li { background: var(--blanco); border: 1px solid var(--borde); border-radius: 14px; padding: 12px 14px; margin: 8px 0; }
+  .hist .linea1 { display: flex; justify-content: space-between; font-weight: 700; }
+  .hist .linea2 { color: var(--gris); font-size: .85rem; margin-top: 4px; }
+  .tamanos { display: flex; gap: 8px; }
+  .tamanos button { flex: 1; height: 56px; background: var(--blanco); border: 2px solid var(--borde); }
+  .tamanos button.activo { border-color: var(--azul); background: var(--azul-claro); font-weight: 700; }
+  .mas-opc { display: block; margin: 28px auto 0; background: none; color: var(--gris); padding: 12px 18px;
+             font-size: .95rem; text-decoration: underline; }
+  .btn-rojo { width: 100%; min-height: 56px; background: var(--blanco); color: var(--rojo);
+              border: 2px solid var(--rojo); font-weight: 700; margin-top: 10px; }
+  .confirmar { background: #fee2e2; border: 2px solid var(--rojo); border-radius: 14px; padding: 14px; margin-top: 10px; }
+  .confirmar p { margin: 0 0 10px; color: #7f1d1d; }
+  .confirmar .fila { display: flex; gap: 10px; }
+  .confirmar button { flex: 1; min-height: 56px; font-weight: 700; }
+  .confirmar .si { background: var(--rojo); color: #fff; }
+  .confirmar .no { background: var(--blanco); border: 2px solid var(--borde); }
+  .nota { color: var(--gris); font-size: .9rem; }
+
+  /* ---- Mensaje flotante ---- */
+  #toast { position: fixed; left: 50%; top: calc(20px + env(safe-area-inset-top)); transform: translateX(-50%);
+           background: #111827; color: #fff; padding: 16px 22px; border-radius: 14px; font-size: 1.1rem;
+           z-index: 50; max-width: 92vw; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+  #toast.ok { background: var(--verde); } #toast.mal { background: var(--rojo); }
+</style>
+</head>
+<body>
+
+<!-- ============ LISTA ============ -->
+<section id="p-lista" class="pantalla">
+  <header>
+    <div class="fila-tit">
+      <span id="punto" class="punto" title="Conexión"></span>
+      <h1>📦 Inventario</h1>
+      <button class="btn-ico" id="btn-recargar" aria-label="Actualizar">↻</button>
+      <button class="btn-ico" id="btn-config" aria-label="Configuración">⚙</button>
+    </div>
+    <div class="buscador">
+      <input id="buscar" type="search" placeholder="🔍 Buscar nombre o N°" autocomplete="off" enterkeyhint="search">
+      <button id="limpiar" class="oculto" aria-label="Borrar búsqueda">✕</button>
+    </div>
+  </header>
+  <div id="aviso" class="aviso oculto"></div>
+  <div id="contador" class="contador"></div>
+  <ul id="lista"></ul>
+  <div class="barra-abajo"><button class="btn-grande" id="btn-nuevo">＋ Nuevo artículo</button></div>
+</section>
+
+<!-- ============ FICHA (cambiar cantidad) ============ -->
+<section id="p-ficha" class="pantalla oculto">
+  <div class="top-volver"><button data-volver>← Volver</button></div>
+  <div class="cuerpo">
+    <div class="ficha-nom" id="f-nom"></div>
+    <div class="ficha-id" id="f-id"></div>
+
+    <div class="contador-cant">
+      <button class="menos" id="f-menos" aria-label="Restar uno">−</button>
+      <div class="num-grande"><span id="f-num">0</span><small id="f-uni"></small></div>
+      <button class="mas" id="f-mas" aria-label="Sumar uno">+</button>
+    </div>
+    <div class="pasos">
+      <button id="f-m10">−10</button>
+      <button id="f-p10">+10</button>
+    </div>
+    <div id="f-resumen" class="resumen-cambio"></div>
+
+    <label for="f-escribir">O escribe la cantidad exacta <small>(si contaste)</small></label>
+    <input id="f-escribir" class="campo" inputmode="decimal" placeholder="Ej: 25" autocomplete="off">
+
+    <div class="dato"><span>Precio</span><b id="f-precio">—</b></div>
+    <button class="btn-sec" id="f-editar">✏️ Cambiar nombre o precio</button>
+    <button class="btn-sec" id="f-historial">🕘 Ver historial</button>
+
+    <button class="mas-opc" id="f-mas-opc">⋯ Más opciones</button>
+    <div id="f-opciones" class="oculto">
+      <button class="btn-rojo" id="f-eliminar">🗑 Eliminar artículo</button>
+      <div id="f-confirmar" class="confirmar oculto">
+        <p>¿Seguro que quieres eliminar <b id="f-conf-nom"></b>? No se puede deshacer.</p>
+        <div class="fila">
+          <button class="no" id="f-conf-no">No</button>
+          <button class="si" id="f-conf-si">Sí, eliminar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="barra-abajo"><button class="btn-grande verde" id="f-guardar" disabled>Guardar</button></div>
+</section>
+
+<!-- ============ NUEVO / EDITAR ============ -->
+<section id="p-form" class="pantalla oculto">
+  <div class="top-volver"><button data-volver>← Volver</button><h2 id="form-tit">Nuevo artículo</h2></div>
+  <div class="cuerpo">
+    <label for="n-nombre">Nombre</label>
+    <input id="n-nombre" class="campo" autocomplete="off" autocapitalize="sentences" placeholder="Ej: Perno 3/8 galvanizado">
+    <div id="n-parecidos" class="parecidos oculto"></div>
+
+    <div id="n-bloque-cant">
+      <label for="n-cant">Cantidad que hay ahora</label>
+      <div class="contador-cant" style="margin-top:6px">
+        <button class="menos" id="n-menos" aria-label="Restar uno">−</button>
+        <input id="n-cant" class="campo num-grande" style="max-width:150px;height:84px;font-size:2rem;text-align:center" inputmode="decimal" value="0">
+        <button class="mas" id="n-mas" aria-label="Sumar uno">+</button>
+      </div>
+    </div>
+
+    <label for="n-unidad">Unidad <small>(opcional)</small></label>
+    <input id="n-unidad" class="campo" list="unidades" placeholder="unid., metros, kg, cajas…" autocomplete="off">
+    <datalist id="unidades">
+      <option value="unid."><option value="metros"><option value="kg"><option value="litros">
+      <option value="cajas"><option value="pares"><option value="rollos">
+    </datalist>
+
+    <label for="n-precio">Precio por unidad <small>(opcional, se puede poner después)</small></label>
+    <input id="n-precio" class="campo" inputmode="decimal" placeholder="$" autocomplete="off">
+  </div>
+  <div class="barra-abajo"><button class="btn-grande verde" id="n-guardar">Guardar</button></div>
+</section>
+
+<!-- ============ HISTORIAL ============ -->
+<section id="p-hist" class="pantalla oculto">
+  <div class="top-volver"><button data-volver>← Volver</button><h2>Historial</h2></div>
+  <div class="cuerpo">
+    <div class="ficha-nom" id="h-nom"></div>
+    <ul class="hist" id="h-lista"></ul>
+  </div>
+</section>
+
+<!-- ============ CONFIGURACIÓN ============ -->
+<section id="p-config" class="pantalla oculto">
+  <div class="top-volver"><button data-volver id="c-volver">← Volver</button><h2>Configuración</h2></div>
+  <div class="cuerpo">
+    <label>Tamaño de letra</label>
+    <div class="tamanos" id="c-tamanos">
+      <button data-esc="1">Normal</button>
+      <button data-esc="1.15">Grande</button>
+      <button data-esc="1.3">Muy grande</button>
+    </div>
+
+    <label for="c-url">Dirección del servidor <small>(URL de Apps Script)</small></label>
+    <input id="c-url" class="campo" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec">
+    <label for="c-clave">Clave</label>
+    <input id="c-clave" class="campo" autocomplete="off">
+    <p class="nota">Esto se configura una sola vez. Quien instale la app te puede dar estos datos.</p>
+  </div>
+  <div class="barra-abajo"><button class="btn-grande" id="c-guardar">Probar y guardar</button></div>
+</section>
+
+<div id="toast" class="oculto"></div>
+
+<script>
+'use strict';
+/* =================== ESTADO =================== */
+const LS = {
+  get(k, def) { try { const v = localStorage.getItem('inv_' + k); return v === null ? def : JSON.parse(v); } catch (e) { return def; } },
+  set(k, v) { try { localStorage.setItem('inv_' + k, JSON.stringify(v)); } catch (e) {} }
+};
+let cfg = LS.get('cfg', { url: '', clave: '', escala: 1 });
+let articulos = LS.get('cache', []);   // copia local para abrir al instante
+let cola = LS.get('cola', []);         // cambios aún no enviados
+let enviando = null;                   // op que se está enviando
+let enLinea = true;
+let actual = null;                     // artículo abierto en la ficha
+let nuevaCant = 0, cantEscrita = false;
+let modoForm = 'nuevo';
+
+const $ = id => document.getElementById(id);
+const fmtNum = n => Number(n || 0).toLocaleString('es-CL', { maximumFractionDigits: 3 });
+const fmtPrecio = n => (n === null || n === undefined || n === '') ? '—' :
+  Number(n).toLocaleString('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+const leerNum = s => { const t = String(s || '').trim().replace(/\s|\$/g, ''); if (!t) return null;
+  // acepta 1.500 / 1500 / 2,5 / 2.5
+  const limpio = /^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t.replace(',', '.');
+  const x = parseFloat(limpio); return isFinite(x) ? x : NaN; };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function guardarLocal() { LS.set('cache', articulos); LS.set('cola', cola); }
+
+/* =================== MENSAJES =================== */
+let toastT;
+function toast(txt, tipo) {
+  const t = $('toast'); t.textContent = txt; t.className = tipo || '';
+  clearTimeout(toastT); toastT = setTimeout(() => t.className = 'oculto', tipo === 'mal' ? 4500 : 2200);
+}
+function actualizarAviso() {
+  const a = $('aviso');
+  $('punto').classList.toggle('off', !enLinea);
+  if (cola.length) {
+    a.className = 'aviso';
+    a.textContent = (enLinea ? '⏳ Enviando ' : '📵 Sin internet. ') + cola.length +
+      (cola.length === 1 ? ' cambio guardado en el celular' : ' cambios guardados en el celular') +
+      (enLinea ? '…' : '. Se enviarán solos al volver la señal.');
+  } else if (!enLinea) {
+    a.className = 'aviso'; a.textContent = '📵 Sin internet. Mostrando la última lista guardada.';
+  } else a.className = 'aviso oculto';
+}
+
+/* =================== SERVIDOR =================== */
+async function api(accion, datos) {
+  if (!cfg.url) throw Object.assign(new Error('Falta configurar'), { servidor: true });
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 25000);
+  try {
+    const r = await fetch(cfg.url, {
+      method: 'POST', redirect: 'follow', signal: ctrl.signal,
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },   // evita bloqueos CORS
+      body: JSON.stringify(Object.assign({ accion, clave: cfg.clave }, datos || {}))
+    });
+    let j;
+    try { j = await r.json(); }
+    catch (e) { throw Object.assign(new Error('El servidor no respondió bien. Revisa la dirección.'), { servidor: true }); }
+    if (!j.ok) throw Object.assign(new Error(j.error || 'Error'), { servidor: true });
+    return j.data;
+  } finally { clearTimeout(t); }
+}
+
+let enCola = false;
+async function enviarCola() {
+  if (enCola || !cola.length) return;
+  enCola = true;
+  let hayRechazos = false;
+  while (cola.length) {
+    const op = cola[0];
+    enviando = op;
+    try {
+      const res = await api(op.accion, Object.assign({ op: op.op }, op.datos));
+      enLinea = true;
+      cola.shift();
+      // Reemplaza el artículo local por lo que quedó realmente en la hoja
+      const i = articulos.findIndex(a => a.id === (op.tempId || op.datos.id));
+      if (i >= 0 && res && res.id) {
+        const pendiente = cola.some(o => o.datos.id === res.id);
+        if (!pendiente) articulos[i] = res; else articulos[i].id = res.id;
+        if (actual && actual.id === (op.tempId || op.datos.id)) actual = articulos[i];
+      }
+    } catch (e) {
+      if (e.servidor) {           // el servidor lo rechazó: se descarta y se avisa
+        cola.shift();
+        hayRechazos = true;
+        toast('⚠️ No se pudo guardar: ' + e.message, 'mal');
+        continue;
+      }
+      enLinea = false;            // sin señal: se reintenta más tarde
+      break;
+    } finally { enviando = null; }
+  }
+  enCola = false;
+  guardarLocal(); actualizarAviso(); pintarLista();
+  if (hayRechazos && !cola.length) {
+    try { articulos = await api('listar'); guardarLocal(); pintarLista(); } catch (e) {}
+  }
+}
+
+async function refrescar(silencioso) {
+  await enviarCola();
+  if (cola.length) return;              // sin internet: no pisar cambios locales
+  try {
+    const data = await api('listar');
+    if (cola.length) return;
+    articulos = data; enLinea = true;
+    guardarLocal(); pintarLista();
+    if (!silencioso) toast('✔ Lista actualizada', 'ok');
+  } catch (e) {
+    if (e.servidor) toast('⚠️ ' + e.message, 'mal'); else enLinea = false;
+  }
+  actualizarAviso();
+}
+
+// Guarda un cambio: primero en el celular (instantáneo) y luego lo envía
+function encolar(accion, datos, tempId) {
+  cola.push({ op: uid(), accion, datos, tempId });
+  guardarLocal(); actualizarAviso(); enviarCola();
+}
+
+/* =================== LISTA Y BUSCADOR =================== */
+function filtrar(q) {
+  q = norm(q);
+  const ordenNombre = (a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' });
+  if (!q) return articulos.slice().sort(ordenNombre);
+  const palabras = q.split(/\s+/);
+  const pareceId = /^(p-?)?\d+$/.test(q);
+  const numQ = pareceId ? parseInt(q.replace(/\D/g, ''), 10) : NaN;
+  return articulos.map(a => {
+    const n = norm(a.nombre), id = norm(a.id);
+    const numId = parseInt(String(a.id).replace(/\D/g, ''), 10);
+    let p = 0;
+    if (pareceId && numId === numQ) p = 100;
+    else if (palabras.every(w => n.includes(w) || id.includes(w))) {
+      p = n.startsWith(q) ? 60 : n.split(/\s+/).some(w => w.startsWith(palabras[0])) ? 40 : 20;
+    }
+    return { a, p };
+  }).filter(x => x.p > 0).sort((x, y) => y.p - x.p || ordenNombre(x.a, y.a)).map(x => x.a);
+}
+
+function pintarLista() {
+  const q = $('buscar').value;
+  $('limpiar').classList.toggle('oculto', !q);
+  const res = filtrar(q);
+  const pend = new Set(cola.map(o => o.tempId || o.datos.id));
+  $('contador').textContent = q ? (res.length + ' encontrado' + (res.length === 1 ? '' : 's'))
+    : (articulos.length + ' artículo' + (articulos.length === 1 ? '' : 's'));
+  const ul = $('lista');
+  if (!res.length) {
+    ul.innerHTML = q
+      ? '<li class="vacio">No hay nada con “' + esc(q) + '”.<br><button class="btn-grande" id="crear-desde-busq">＋ Crear “' + esc(q) + '”</button></li>'
+      : '<li class="vacio">Todavía no hay artículos.<br>Toca <b>＋ Nuevo artículo</b> para agregar el primero.</li>';
+    const b = $('crear-desde-busq'); if (b) b.onclick = () => abrirNuevo(q);
+    return;
+  }
+  ul.innerHTML = res.slice(0, 300).map(a =>
+    '<li class="item" data-id="' + esc(a.id) + '"><div class="info"><div class="nom">' + esc(a.nombre) +
+    '</div><div class="id">' + (a.temp ? 'nuevo' : 'N° ' + esc(a.id)) + (pend.has(a.id) ? ' · ⏳ enviando' : '') +
+    '</div></div><div class="cant' + (a.cantidad <= 0 ? ' cero' : '') + '">' + fmtNum(a.cantidad) +
+    '<small>' + esc(a.unidad || '') + '</small></div></li>').join('');
+}
+
+$('lista').addEventListener('click', e => {
+  const li = e.target.closest('.item'); if (!li) return;
+  const a = articulos.find(x => x.id === li.dataset.id); if (a) abrirFicha(a);
+});
+$('buscar').addEventListener('input', pintarLista);
+$('limpiar').onclick = () => { $('buscar').value = ''; pintarLista(); $('buscar').focus(); };
+$('btn-recargar').onclick = () => { toast('Actualizando…'); refrescar(false); };
+$('btn-nuevo').onclick = () => abrirNuevo('');
+$('btn-config').onclick = abrirConfig;
+
+/* =================== NAVEGACIÓN (botón atrás de Android) =================== */
+const PANTALLAS = ['lista', 'ficha', 'form', 'hist', 'config'];
+function mostrar(p) {
+  PANTALLAS.forEach(x => $('p-' + x).classList.toggle('oculto', x !== p));
+  window.scrollTo(0, 0);
+  if (p === 'lista') pintarLista();
+}
+function ir(p) { history.pushState({ p }, ''); mostrar(p); }
+function volver() { history.back(); }
+document.querySelectorAll('[data-volver]').forEach(b => b.addEventListener('click', volver));
+
+let ignorarPop = false;
+window.addEventListener('popstate', ev => {
+  if (ignorarPop) { ignorarPop = false; return; }
+  const visible = PANTALLAS.find(x => !$('p-' + x).classList.contains('oculto'));
+  if (visible === 'ficha' && hayCambioFicha() && !confirm('No guardaste el cambio de cantidad.\n¿Salir sin guardar?')) {
+    history.pushState({ p: 'ficha' }, ''); return;
+  }
+  if (visible === 'config' && !cfg.url) { history.pushState({ p: 'config' }, ''); return; }
+  mostrar((ev.state && ev.state.p) || 'lista');
+});
+
+/* =================== FICHA =================== */
+function abrirFicha(a) {
+  actual = a; nuevaCant = a.cantidad; cantEscrita = false;
+  $('f-nom').textContent = a.nombre;
+  $('f-id').textContent = a.temp ? 'Artículo nuevo (aún enviando)' : 'N° ' + a.id;
+  $('f-uni').textContent = a.unidad || '';
+  $('f-precio').textContent = fmtPrecio(a.precio);
+  $('f-escribir').value = '';
+  $('f-opciones').classList.add('oculto'); $('f-confirmar').classList.add('oculto');
+  $('f-eliminar').classList.remove('oculto'); $('f-mas-opc').classList.remove('oculto');
+  pintarFicha(); ir('ficha');
+}
+function hayCambioFicha() { return actual && nuevaCant !== actual.cantidad; }
+function pintarFicha() {
+  $('f-num').textContent = fmtNum(nuevaCant);
+  const d = Math.round((nuevaCant - actual.cantidad) * 1000) / 1000;
+  const r = $('f-resumen');
+  r.className = 'resumen-cambio' + (d > 0 ? ' sube' : d < 0 ? ' baja' : '');
+  r.textContent = d === 0 ? '' : 'Antes: ' + fmtNum(actual.cantidad) + '  →  Ahora: ' + fmtNum(nuevaCant) +
+    '  (' + (d > 0 ? '+' : '') + fmtNum(d) + ')';
+  $('f-guardar').disabled = d === 0;
+  $('f-menos').disabled = nuevaCant <= 0;
+}
+function sumar(n) {
+  nuevaCant = Math.max(0, Math.round((nuevaCant + n) * 1000) / 1000);
+  cantEscrita = false; $('f-escribir').value = ''; pintarFicha();
+}
+$('f-mas').onclick = () => sumar(1);
+$('f-menos').onclick = () => sumar(-1);
+$('f-p10').onclick = () => sumar(10);
+$('f-m10').onclick = () => sumar(-10);
+$('f-escribir').addEventListener('input', () => {
+  const v = leerNum($('f-escribir').value);
+  if (v === null) { nuevaCant = actual.cantidad; cantEscrita = false; }
+  else if (!isNaN(v) && v >= 0) { nuevaCant = v; cantEscrita = true; }
+  pintarFicha();
+});
+$('f-escribir').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+
+$('f-guardar').onclick = () => {
+  if (!hayCambioFicha()) return;
+  const a = actual;
+  const delta = Math.round((nuevaCant - a.cantidad) * 1000) / 1000;
+  if (a.temp) {
+    const c = cola.find(o => o.tempId === a.id);
+    if (!c || c === enviando) { toast('Espera un segundo, aún se está guardando…'); return; }
+    c.datos.cantidad = nuevaCant;
+  } else if (cantEscrita) {
+    encolar('fijar', { id: a.id, cantidad: nuevaCant });
+  } else {
+    encolar('ajustar', { id: a.id, delta });
+  }
+  a.cantidad = nuevaCant; guardarLocal();
+  toast('✔ Guardado: ' + fmtNum(nuevaCant) + ' ' + (a.unidad || ''), 'ok');
+  volver();
+};
+$('f-editar').onclick = () => abrirEditar(actual);
+$('f-mas-opc').onclick = () => {
+  $('f-mas-opc').classList.add('oculto'); $('f-opciones').classList.remove('oculto');
+  setTimeout(() => $('f-opciones').scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+};
+$('f-eliminar').onclick = () => {
+  $('f-conf-nom').textContent = '“' + actual.nombre + '”';
+  $('f-eliminar').classList.add('oculto'); $('f-confirmar').classList.remove('oculto');
+};
+$('f-conf-no').onclick = () => {
+  $('f-confirmar').classList.add('oculto'); $('f-eliminar').classList.remove('oculto');
+};
+$('f-conf-si').onclick = () => {
+  const a = actual;
+  if (a.temp) {
+    const c = cola.find(o => o.tempId === a.id);
+    if (!c || c === enviando) { toast('Espera un segundo, aún se está guardando…'); return; }
+    cola = cola.filter(o => o !== c);          // nunca llegó a la hoja: solo se quita
+  } else {
+    encolar('eliminar', { id: a.id });
+  }
+  articulos = articulos.filter(x => x !== a);
+  nuevaCant = a.cantidad;                      // evita el aviso de "no guardaste"
+  guardarLocal(); actualizarAviso();
+  toast('🗑 Eliminado: ' + a.nombre, 'ok');
+  volver();
+};
+$('f-historial').onclick = () => abrirHistorial(actual);
+
+/* =================== NUEVO / EDITAR =================== */
+function abrirNuevo(nombreInicial) {
+  modoForm = 'nuevo';
+  $('form-tit').textContent = 'Nuevo artículo';
+  $('n-bloque-cant').classList.remove('oculto');
+  $('n-nombre').value = /^(p-?)?\d+$/i.test(nombreInicial) ? '' : nombreInicial;
+  $('n-cant').value = '0'; $('n-unidad').value = ''; $('n-precio').value = '';
+  pintarParecidos(); ir('form');
+  setTimeout(() => $('n-nombre').focus(), 250);
+}
+function abrirEditar(a) {
+  modoForm = 'editar';
+  $('form-tit').textContent = 'Cambiar datos';
+  $('n-bloque-cant').classList.add('oculto');
+  $('n-nombre').value = a.nombre; $('n-unidad').value = a.unidad || '';
+  $('n-precio').value = a.precio === null || a.precio === undefined ? '' : String(a.precio);
+  $('n-parecidos').classList.add('oculto'); ir('form');
+}
+function pintarParecidos() {
+  const box = $('n-parecidos');
+  const q = $('n-nombre').value;
+  if (modoForm !== 'nuevo' || norm(q).length < 3) { box.classList.add('oculto'); return; }
+  const r = filtrar(q).slice(0, 3);
+  if (!r.length) { box.classList.add('oculto'); return; }
+  box.innerHTML = '<p>¿Ya existe? Tócalo para abrirlo en vez de crear uno repetido:</p>' +
+    r.map(a => '<button data-id="' + esc(a.id) + '">' + esc(a.nombre) + ' — <b>' + fmtNum(a.cantidad) + ' ' + esc(a.unidad || '') + '</b></button>').join('');
+  box.classList.remove('oculto');
+}
+$('n-nombre').addEventListener('input', pintarParecidos);
+$('n-parecidos').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const a = articulos.find(x => x.id === b.dataset.id);
+  if (a) { ignorarPop = true; history.back(); setTimeout(() => abrirFicha(a), 50); }
+});
+function cambiarNuevaCant(n) {
+  const v = leerNum($('n-cant').value);
+  $('n-cant').value = fmtEntrada(Math.max(0, (isNaN(v) || v === null ? 0 : v) + n));
+}
+const fmtEntrada = n => String(Math.round(n * 1000) / 1000).replace('.', ',');
+$('n-mas').onclick = () => cambiarNuevaCant(1);
+$('n-menos').onclick = () => cambiarNuevaCant(-1);
+$('n-cant').addEventListener('focus', e => { if (e.target.value === '0') e.target.value = ''; });
+
+$('n-guardar').onclick = () => {
+  const nombre = $('n-nombre').value.trim().replace(/\s+/g, ' ');
+  if (!nombre) { toast('Escribe el nombre del artículo', 'mal'); $('n-nombre').focus(); return; }
+  const precio = leerNum($('n-precio').value);
+  if (Number.isNaN(precio) || (precio !== null && precio < 0)) { toast('El precio no se entiende. Usa solo números.', 'mal'); return; }
+  const unidad = $('n-unidad').value.trim();
+
+  if (modoForm === 'nuevo') {
+    const cant = leerNum($('n-cant').value);
+    if (cant === null || Number.isNaN(cant) || cant < 0) { toast('Revisa la cantidad', 'mal'); return; }
+    const tempId = 'tmp-' + uid();
+    articulos.push({ id: tempId, temp: true, nombre, cantidad: cant, unidad, precio });
+    encolar('crear', { nombre, cantidad: cant, unidad, precio }, tempId);
+    toast('✔ Agregado: ' + nombre, 'ok');
+    $('buscar').value = '';
+    volver();
+  } else {
+    const a = actual;
+    if (a.temp) {
+      const c = cola.find(o => o.tempId === a.id);
+      if (!c || c === enviando) { toast('Espera un segundo, aún se está guardando…'); return; }
+      Object.assign(c.datos, { nombre, unidad, precio });
+    } else {
+      encolar('editar', { id: a.id, nombre, unidad, precio });
+    }
+    Object.assign(a, { nombre, unidad, precio }); guardarLocal();
+    $('f-nom').textContent = nombre; $('f-uni').textContent = unidad; $('f-precio').textContent = fmtPrecio(precio);
+    toast('✔ Datos guardados', 'ok');
+    volver();
+  }
+};
+
+/* =================== HISTORIAL =================== */
+async function abrirHistorial(a) {
+  $('h-nom').textContent = a.nombre;
+  const ul = $('h-lista');
+  ul.innerHTML = '<li>Cargando…</li>';
+  ir('hist');
+  if (a.temp) { ul.innerHTML = '<li>Este artículo aún se está enviando.</li>'; return; }
+  try {
+    const h = await api('historial', { id: a.id });
+    ul.innerHTML = h.length ? h.map(m => {
+      const f = new Date(m.fecha);
+      const fecha = isNaN(f) ? m.fecha : f.toLocaleDateString('es-CL') + ' ' + f.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
+      const c = m.cambio > 0 ? '<span style="color:var(--verde)">+' + fmtNum(m.cambio) + '</span>'
+        : m.cambio < 0 ? '<span style="color:var(--rojo)">' + fmtNum(m.cambio) + '</span>' : '<span>·</span>';
+      return '<li><div class="linea1">' + c + '<span>Quedó: ' + fmtNum(m.final) + '</span></div><div class="linea2">' +
+        esc(fecha) + ' · ' + esc(m.detalle) + '</div></li>';
+    }).join('') : '<li>Sin movimientos todavía.</li>';
+  } catch (e) {
+    ul.innerHTML = '<li>📵 No se pudo cargar (¿sin internet?).</li>';
+  }
+}
+
+/* =================== CONFIGURACIÓN =================== */
+function aplicarEscala() {
+  document.documentElement.style.setProperty('--escala', cfg.escala || 1);
+  document.querySelectorAll('#c-tamanos button').forEach(b =>
+    b.classList.toggle('activo', Number(b.dataset.esc) === Number(cfg.escala || 1)));
+}
+function abrirConfig() {
+  $('c-url').value = cfg.url || ''; $('c-clave').value = cfg.clave || '';
+  $('c-volver').classList.toggle('oculto', !cfg.url);
+  aplicarEscala(); ir('config');
+}
+$('c-tamanos').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  cfg.escala = Number(b.dataset.esc); LS.set('cfg', cfg); aplicarEscala();
+});
+$('c-guardar').onclick = async () => {
+  const url = $('c-url').value.trim(), clave = $('c-clave').value.trim();
+  if (!/^https:\/\/script\.google(usercontent)?\.com\/.+\/exec/.test(url)) {
+    toast('La dirección debe terminar en /exec', 'mal'); return;
+  }
+  const anterior = cfg;
+  cfg = Object.assign({}, cfg, { url, clave });
+  $('c-guardar').disabled = true; $('c-guardar').textContent = 'Probando…';
+  try {
+    await api('ping');
+    LS.set('cfg', cfg);
+    toast('✔ Conectado', 'ok');
+    $('c-volver').classList.remove('oculto');
+    volver();
+    refrescar(true);
+  } catch (e) {
+    cfg = anterior;
+    toast('⚠️ ' + (e.servidor ? e.message : 'No hay conexión con el servidor'), 'mal');
+  } finally {
+    $('c-guardar').disabled = false; $('c-guardar').textContent = 'Probar y guardar';
+  }
+};
+
+/* =================== INICIO =================== */
+history.replaceState({ p: 'lista' }, '');
+aplicarEscala();
+mostrar('lista');
+actualizarAviso();
+if (!cfg.url) abrirConfig(); else refrescar(true);
+
+window.addEventListener('online', () => { enLinea = true; refrescar(true); });
+window.addEventListener('offline', () => { enLinea = false; actualizarAviso(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && cfg.url) refrescar(true); });
+setInterval(() => { if (!document.hidden && cfg.url) refrescar(true); }, 60000);
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
